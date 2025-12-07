@@ -1,0 +1,433 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoGebra Sim: Círculo Goniométrico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap');
+        body { font-family: 'Roboto', sans-serif; background-color: #f8fafc; }
+        canvas { touch-action: none; }
+    </style>
+</head>
+<body class="h-screen flex flex-col lg:flex-row overflow-hidden">
+
+
+    <!-- Panel Izquierdo: Visualización -->
+    <div class="flex-grow relative bg-white border-r border-gray-200 flex items-center justify-center">
+        <canvas id="geoCanvas" class="shadow-lg rounded-xl border border-gray-100"></canvas>
+        
+        <div class="absolute top-4 left-4 bg-white/90 p-4 rounded-lg shadow-md border border-gray-200 backdrop-blur-sm text-sm">
+            <h2 class="font-bold text-gray-700 mb-2">Controles</h2>
+            <div class="flex flex-col gap-2">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="showSin" checked class="accent-red-500"> 
+                    <span class="text-red-600 font-bold">Seno (sin)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="showCos" checked class="accent-blue-500"> 
+                    <span class="text-blue-600 font-bold">Coseno (cos)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="showTan" checked class="accent-orange-500"> 
+                    <span class="text-orange-600 font-bold">Tangente (tan)</span>
+                </label>
+                <div class="h-px bg-gray-200 my-1"></div>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="showGrid" checked> 
+                    <span>Mostrar Cuadrícula</span>
+                </label>
+            </div>
+        </div>
+
+
+        <div class="absolute bottom-4 left-4 text-xs text-gray-400">
+            Arrastra el punto P alrededor del círculo
+        </div>
+    </div>
+
+
+    <!-- Panel Derecho: Datos y Deducciones -->
+    <div class="w-full lg:w-96 bg-slate-50 p-6 flex flex-col gap-6 overflow-y-auto">
+        
+        <header>
+            <h1 class="text-2xl font-bold text-slate-800">Trigonometría Dinámica</h1>
+            <p class="text-slate-500 text-sm">Nivel: 4º ESO B (Medio-Alto)</p>
+        </header>
+
+
+        <!-- Panel de Valores -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Estado Actual</h3>
+            
+            <div class="flex justify-between items-center mb-4 pb-4 border-b border-gray-100">
+                <span class="text-gray-600">Ángulo (α)</span>
+                <span class="text-2xl font-mono font-bold text-purple-600" id="angleVal">0°</span>
+            </div>
+
+
+            <div class="space-y-3 font-mono text-sm">
+                <div class="flex justify-between">
+                    <span class="text-red-600 font-bold">sin(α)</span>
+                    <span id="sinVal">0.00</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-blue-600 font-bold">cos(α)</span>
+                    <span id="cosVal">1.00</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-orange-600 font-bold">tan(α)</span>
+                    <span id="tanVal">0.00</span>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Panel de Investigación (Identidad Fundamental) -->
+        <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
+            <h3 class="text-xs font-bold text-blue-800 uppercase tracking-wider mb-2">🔍 Identidad Fundamental</h3>
+            <p class="text-xs text-blue-600 mb-3">Observa qué ocurre al sumar los cuadrados:</p>
+            
+            <div class="font-mono text-center bg-white p-2 rounded border border-blue-200 text-slate-700">
+                <span class="text-red-500">sin²</span> + <span class="text-blue-500">cos²</span> = 
+                <span id="identityVal" class="font-bold text-xl ml-1">1.00</span>
+            </div>
+            
+            <div class="mt-2 text-xs text-center text-slate-400">
+                (El Teorema de Pitágoras en acción)
+            </div>
+        </div>
+
+
+        <!-- Panel de Signos -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Signos por Cuadrante</h3>
+            <div class="grid grid-cols-3 gap-2 text-center text-sm">
+                <div class="p-2 rounded bg-slate-100" id="quadrantDisplay">I</div>
+                <div class="col-span-2 flex gap-1 justify-center items-center">
+                    <span id="signSin" class="px-2 py-1 rounded bg-red-100 text-red-700 font-bold">+</span>
+                    <span id="signCos" class="px-2 py-1 rounded bg-blue-100 text-blue-700 font-bold">+</span>
+                    <span id="signTan" class="px-2 py-1 rounded bg-orange-100 text-orange-700 font-bold">+</span>
+                </div>
+            </div>
+        </div>
+
+
+    </div>
+
+
+    <script>
+        const canvas = document.getElementById('geoCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Elementos DOM
+        const els = {
+            angle: document.getElementById('angleVal'),
+            sin: document.getElementById('sinVal'),
+            cos: document.getElementById('cosVal'),
+            tan: document.getElementById('tanVal'),
+            identity: document.getElementById('identityVal'),
+            quad: document.getElementById('quadrantDisplay'),
+            sSin: document.getElementById('signSin'),
+            sCos: document.getElementById('signCos'),
+            sTan: document.getElementById('signTan'),
+            chkSin: document.getElementById('showSin'),
+            chkCos: document.getElementById('showCos'),
+            chkTan: document.getElementById('showTan'),
+            chkGrid: document.getElementById('showGrid')
+        };
+
+
+        // Estado
+        let state = {
+            angle: 45 * (Math.PI / 180), // Radianes
+            radius: 200,
+            dragging: false,
+            cx: 0,
+            cy: 0
+        };
+
+
+        function resize() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            state.cx = canvas.width / 2;
+            state.cy = canvas.height / 2;
+            state.radius = Math.min(canvas.width, canvas.height) / 3;
+            draw();
+        }
+
+
+        window.addEventListener('resize', resize);
+
+
+        function updateValues() {
+            const deg = (state.angle * 180 / Math.PI + 360) % 360; // Normalizar 0-360
+            const sin = Math.sin(state.angle);
+            const cos = Math.cos(state.angle);
+            const tan = Math.tan(state.angle);
+
+
+            // Actualizar textos
+            els.angle.innerText = deg.toFixed(0) + "°";
+            els.sin.innerText = sin.toFixed(3);
+            els.cos.innerText = cos.toFixed(3);
+            
+            if (Math.abs(tan) > 100) els.tan.innerText = "∞";
+            else els.tan.innerText = tan.toFixed(3);
+
+
+            // Identidad
+            const iden = (sin*sin) + (cos*cos);
+            els.identity.innerText = iden.toFixed(2); // Debería ser siempre 1.00
+
+
+            // Cuadrante y signos
+            let q = 1;
+            if (deg >= 90 && deg < 180) q = 2;
+            if (deg >= 180 && deg < 270) q = 3;
+            if (deg >= 270) q = 4;
+
+
+            els.quad.innerText = "Cuadrante " + ["I", "II", "III", "IV"][q-1];
+            
+            updateSign(els.sSin, sin);
+            updateSign(els.sCos, cos);
+            // Tangente es + si sin y cos tienen mismo signo
+            updateSign(els.sTan, (sin > 0 && cos > 0) || (sin < 0 && cos < 0) ? 1 : -1);
+        }
+
+
+        function updateSign(el, val) {
+            if (val >= 0) {
+                el.innerText = "+";
+                el.className = "px-2 py-1 rounded bg-green-100 text-green-700 font-bold w-8";
+            } else {
+                el.innerText = "-";
+                el.className = "px-2 py-1 rounded bg-red-100 text-red-700 font-bold w-8";
+            }
+        }
+
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const { cx, cy, radius, angle } = state;
+            
+            // Grid
+            if (els.chkGrid.checked) drawGrid(cx, cy);
+
+
+            // Ejes
+            ctx.beginPath();
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 2;
+            ctx.moveTo(0, cy); ctx.lineTo(canvas.width, cy); // X
+            ctx.moveTo(cx, 0); ctx.lineTo(cx, canvas.height); // Y
+            ctx.stroke();
+
+
+            // Círculo Unitario
+            ctx.beginPath();
+            ctx.strokeStyle = "#334155";
+            ctx.lineWidth = 3;
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.stroke();
+
+
+            // Coordenadas del punto P
+            const px = cx + Math.cos(angle) * radius;
+            const py = cy - Math.sin(angle) * radius; // Y invertido en canvas
+
+
+            // Triángulo de referencia (Sombreado)
+            ctx.beginPath();
+            ctx.fillStyle = "rgba(148, 163, 184, 0.1)";
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(px, py);
+            ctx.lineTo(px, cy);
+            ctx.fill();
+
+
+            // Radio vector
+            ctx.beginPath();
+            ctx.strokeStyle = "#64748b";
+            ctx.lineWidth = 1;
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(px, py);
+            ctx.stroke();
+
+
+            // Ángulo arc
+            ctx.beginPath();
+            ctx.strokeStyle = "#9333ea";
+            ctx.lineWidth = 2;
+            // Arc necesita sentido horario/antihorario
+            // Canvas Angles: 0 is right, Math.PI/2 is down (positive).
+            // We need to map normal math angles to canvas.
+            // Math Angle: 0 right, PI/2 up.
+            // Canvas: 0 right, PI/2 down.
+            // So visual angle is -angle.
+            ctx.arc(cx, cy, 40, 0, -angle, angle > 0); 
+            ctx.stroke();
+
+
+
+
+            // COSEN (Horizontal - Azul)
+            if (els.chkCos.checked) {
+                ctx.beginPath();
+                ctx.strokeStyle = "#3b82f6"; // Blue 500
+                ctx.lineWidth = 4;
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(px, cy);
+                ctx.stroke();
+                
+                // Texto
+                ctx.fillStyle = "#3b82f6";
+                ctx.font = "bold 14px Roboto";
+                ctx.fillText("cos", cx + (px-cx)/2, cy + 20);
+            }
+
+
+            // SENO (Vertical - Rojo)
+            if (els.chkSin.checked) {
+                ctx.beginPath();
+                ctx.strokeStyle = "#ef4444"; // Red 500
+                ctx.lineWidth = 4;
+                ctx.moveTo(px, cy);
+                ctx.lineTo(px, py);
+                ctx.stroke();
+
+
+                // Texto
+                ctx.fillStyle = "#ef4444";
+                ctx.font = "bold 14px Roboto";
+                ctx.fillText("sen", px + 10, cy + (py-cy)/2);
+            }
+
+
+            // TANGENTE (Exterior - Naranja)
+            if (els.chkTan.checked) {
+                // La tangente toca el círculo en (cx + radius, cy) -> ángulo 0
+                // Y sube hasta cortar la prolongación del radio.
+                // Longitud = tan(angle) * radius
+                // Punto final T:
+                // Si cos > 0: x = cx + radius. y = cy - radius * tan(angle)
+                // Si cos < 0: x = cx - radius. y = cy + radius * tan(angle) (para visualizarla siempre "fuera")
+                // Pero lo estándar es la línea tangente geométrica en x=1.
+
+
+                const tanX = cx + radius;
+                const tanY = cy - radius * Math.tan(angle);
+                
+                // Evitar dibujar si se va muy lejos (asíntota)
+                if (Math.abs(Math.tan(angle)) < 10) {
+                    ctx.beginPath();
+                    ctx.strokeStyle = "#f97316"; // Orange 500
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([5, 5]); // Punteada para la proyección
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(tanX, tanY);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+
+                    ctx.beginPath();
+                    ctx.lineWidth = 4;
+                    ctx.moveTo(tanX, cy);
+                    ctx.lineTo(tanX, tanY);
+                    ctx.stroke();
+                    
+                    ctx.fillStyle = "#f97316";
+                    ctx.fillText("tan", tanX + 10, cy + (tanY-cy)/2);
+                }
+            }
+
+
+            // Punto P (Interactivo)
+            ctx.beginPath();
+            ctx.fillStyle = "#ffffff";
+            ctx.strokeStyle = "#334155";
+            ctx.lineWidth = 3;
+            ctx.arc(px, py, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Etiqueta P
+            ctx.fillStyle = "#334155";
+            ctx.font = "bold 12px Roboto";
+            ctx.fillText(`P`, px + 12, py - 12);
+
+
+        }
+
+
+        function drawGrid(cx, cy) {
+            ctx.strokeStyle = "#e2e8f0";
+            ctx.lineWidth = 1;
+            const step = 40;
+            
+            ctx.beginPath();
+            for (let x = cx; x < canvas.width; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); }
+            for (let x = cx; x > 0; x -= step) { ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); }
+            for (let y = cy; y < canvas.height; y += step) { ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); }
+            for (let y = cy; y > 0; y -= step) { ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); }
+            ctx.stroke();
+        }
+
+
+        // Interacción Mouse/Touch
+        function handleInput(x, y) {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = x - rect.left;
+            const mouseY = y - rect.top;
+
+
+            // Calcular ángulo relativo al centro
+            // atan2(y, x). Y crece hacia abajo en canvas, así que invertimos dy
+            const dx = mouseX - state.cx;
+            const dy = state.cy - mouseY; // Invertido para mates normales
+            
+            state.angle = Math.atan2(dy, dx);
+            if (state.angle < 0) state.angle += Math.PI * 2; // 0 a 360 positivo
+
+
+            updateValues();
+            draw();
+        }
+
+
+        canvas.addEventListener('mousedown', (e) => { state.dragging = true; handleInput(e.clientX, e.clientY); });
+        window.addEventListener('mousemove', (e) => { if (state.dragging) handleInput(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', () => { state.dragging = false; });
+
+
+        canvas.addEventListener('touchstart', (e) => { 
+            state.dragging = true; 
+            handleInput(e.touches[0].clientX, e.touches[0].clientY); 
+            e.preventDefault(); 
+        }, {passive: false});
+        
+        canvas.addEventListener('touchmove', (e) => { 
+            if (state.dragging) handleInput(e.touches[0].clientX, e.touches[0].clientY); 
+            e.preventDefault(); 
+        }, {passive: false});
+
+
+        // Checkboxes
+        [els.chkSin, els.chkCos, els.chkTan, els.chkGrid].forEach(el => {
+            el.addEventListener('change', () => { updateValues(); draw(); });
+        });
+
+
+        // Init
+        resize();
+        updateValues();
+
+
+    </script>
+</body>
+</html>
